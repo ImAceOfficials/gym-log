@@ -35,6 +35,7 @@ input,textarea{width:100%;background:#0c0518;color:#fff;border:1px solid #4c2a92
 .row{display:flex;gap:8px;margin:8px 0}
 .line{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #2d1860;font-size:14px;gap:10px}
 .wk[data-pick]{cursor:pointer}.wk.today{border-color:#c084fc;box-shadow:0 0 22px #a855f7aa}.wk p{margin:2px 0}.line0{display:flex;justify-content:space-between;align-items:center}.ok{color:#86efac}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}.dow{text-align:center;color:#b9a6dd;font-size:12px}.cell{padding:0;height:42px;border-radius:10px;font-size:14px}.cell.did{background:#16a34a;border-color:#86efac;color:#fff}.cell.miss{border-color:#f87171;color:#fca5a5}.cell.tdy{box-shadow:0 0 12px #c084fcaa;border-color:#c084fc}.cell.sel{outline:2px solid #fff}.legend{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:8px}.dot.g{background:#16a34a}.dot.r{background:#f87171}.dot.p{background:#c084fc}
 .banner{background:#3b1f78;border-radius:12px;padding:10px 14px;margin:10px 0}
 </style>
 </head>
@@ -54,12 +55,14 @@ const DAYS=[
 {id:'cardio',label:'Optional: Cardio',focus:'Zone 2, 35-45 min, Sat or Sun',ex:[
 ['Incline Treadmill Walk (lb = vest, reps = minutes)',1,'35-45','10-12% incline, 3-3.5 mph. Vest: start 10 lb, max about 20 lb.']]}
 ];
-const SCHEDULE=[['Mon','push'],['Tue','cardio'],['Wed','pull'],['Thu',null],['Fri','legs']];
+const SCHEDULE=[['Mon',null],['Tue','push'],['Wed','pull'],['Thu','legs'],['Fri','cardio']];
+const DOW_PLAN={1:null,2:'push',3:'pull',4:'legs',5:'cardio'};
 const KEY='superman-gym-log-v1';
 let store;
 try{store=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){store=null}
 if(!store||!Array.isArray(store.log)||!Array.isArray(store.body)){store={log:[],body:[]}}
-const ui={tab:'week',day:'push',sets:{},msg:''};
+const nowD=new Date();
+const ui={calMonth:new Date(nowD.getFullYear(),nowD.getMonth(),1),calSel:'',tab:'week',day:'push',sets:{},msg:''};
 const save=()=>localStorage.setItem(KEY,JSON.stringify(store));
 const today=()=>new Date().toLocaleDateString('en-CA');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -70,7 +73,7 @@ const day=DAYS.find(d=>d.id===ui.day);
 let total=0,done=0;
 day.ex.forEach(e=>{total+=e[1];done+=getSets(e[0],e[1]).filter(s=>s.done).length});
 let h='<h1>Superman Gym Log</h1><p class="muted">3 days a week. Wide shoulders, V-taper, lean waist.</p>';
-h+='<nav class="tabs"><button data-tab="week" class="'+(ui.tab==='week'?'active':'')+'">Week</button><button data-tab="train" class="'+(ui.tab==='train'?'active':'')+'">Train</button><button data-tab="progress" class="'+(ui.tab==='progress'?'active':'')+'">Progress</button></nav>';
+h+='<nav class="tabs"><button data-tab="week" class="'+(ui.tab==='week'?'active':'')+'">Week</button><button data-tab="train" class="'+(ui.tab==='train'?'active':'')+'">Train</button><button data-tab="calendar" class="'+(ui.tab==='calendar'?'active':'')+'">Calendar</button><button data-tab="progress" class="'+(ui.tab==='progress'?'active':'')+'">Progress</button></nav>';
 if(ui.msg)h+='<div class="banner" data-act="clearmsg">'+esc(ui.msg)+'</div>';
 if(ui.tab==='train'){
 h+='<div class="days">'+DAYS.map(d=>'<button data-day="'+d.id+'" class="'+(d.id===ui.day?'active':'')+'">'+esc(d.label)+'</button>').join('')+'</div>';
@@ -89,7 +92,7 @@ h+='<button class="primary" data-act="saveworkout">Save workout</button>';
 }else if(ui.tab==='week'){
 const now=new Date();const dow=now.getDay();
 const monday=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((dow+6)%7));
-h+='<p class="muted">Your week, Monday to Friday. Tap a day to start that workout.</p>';
+h+='<p class="muted">Lift Tuesday to Thursday, optional cardio Friday. Tap a day to start that workout.</p>';
 SCHEDULE.forEach((sd,i)=>{
 const d=new Date(monday.getFullYear(),monday.getMonth(),monday.getDate()+i);
 const iso=d.toLocaleDateString('en-CA');
@@ -101,6 +104,40 @@ h+='<section class="card wk'+(isToday?' today':'')+'"'+(w?' data-pick="'+w.id+'"
 +'<div class="line0"><h2>'+sd[0]+' <span class="muted">'+esc(label)+(isToday?' &middot; Today':'')+'</span></h2>'+(doneDay?'<strong class="ok">&#10003; Done</strong>':'')+'</div>'
 +(w?'<p>'+esc(w.label)+(w.id==='cardio'?' (optional)':'')+'</p><p class="muted">'+esc(w.focus)+'</p>':'<p class="muted">Rest day. Walk, stretch, eat and sleep well.</p>')
 +'</section>'});
+}else if(ui.tab==='calendar'){
+const m=ui.calMonth;const y=m.getFullYear(),mo=m.getMonth();
+const dates={};store.log.forEach(l=>{(dates[l.date]=dates[l.date]||[]).push(l)});
+const logDates=Object.keys(dates).sort();const firstLog=logDates.length?logDates[0]:null;
+const first=new Date(y,mo,1);const dim=new Date(y,mo+1,0).getDate();
+const monthName=m.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+let trained=0;
+h+='<section class="card"><div class="line0"><button data-act="calprev" aria-label="Previous month">&#8249;</button><h2>'+esc(monthName)+'</h2><button data-act="calnext" aria-label="Next month">&#8250;</button></div>';
+h+='<div class="cal">'+['S','M','T','W','T','F','S'].map(x=>'<div class="dow">'+x+'</div>').join('');
+for(let i=0;i<first.getDay();i++)h+='<div></div>';
+for(let d=1;d<=dim;d++){
+const dt=new Date(y,mo,d);const iso=dt.toLocaleDateString('en-CA');
+const did=!!dates[iso];if(did)trained++;
+const plan=DOW_PLAN[dt.getDay()];
+const past=iso<today();
+const missed=!did&&past&&firstLog&&iso>=firstLog&&(plan==='push'||plan==='pull'||plan==='legs');
+const cls='cell'+(did?' did':'')+(missed?' miss':'')+(iso===today()?' tdy':'')+(iso===ui.calSel?' sel':'');
+h+='<button class="'+cls+'" data-date="'+iso+'">'+d+'</button>'}
+h+='</div><p class="muted legend"><span class="dot g"></span>Trained <span class="dot r"></span>Missed <span class="dot p"></span>Today</p>';
+h+='<p class="muted">'+trained+' day'+(trained===1?'':'s')+' trained this month.</p></section>';
+if(ui.calSel){
+const rows=dates[ui.calSel]||[];
+const dt=new Date(ui.calSel+'T12:00:00');
+h+='<section class="card"><h2>'+esc(dt.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}))+'</h2>';
+if(!rows.length){
+const plan=DOW_PLAN[dt.getDay()];
+const pw=plan?DAYS.find(x=>x.id===plan):null;
+const wasMissed=ui.calSel<today()&&firstLog&&ui.calSel>=firstLog&&(plan==='push'||plan==='pull'||plan==='legs');
+h+='<p class="muted">'+(wasMissed?'Missed. Planned: '+esc(pw.label)+'.':(pw?'Planned: '+esc(pw.label)+(plan==='cardio'?' (optional)':'')+'. Nothing logged.':'Rest day. Nothing logged.'))+'</p>'}
+else{
+const by={};rows.forEach(l=>{(by[l.ex]=by[l.ex]||[]).push(l)});
+h+='<p class="muted">'+esc(rows[0].day)+'</p>';
+Object.keys(by).forEach(n=>{h+='<div class="line"><span>'+esc(n)+'</span><strong>'+by[n].map(l=>esc(l.w||'?')+'x'+esc(l.r||'?')).join(', ')+'</strong></div>'})}
+h+='</section>'}
 }else{
 const first=store.body.length?Number(store.body[0].w):null;
 const lastW=store.body.length?Number(store.body[store.body.length-1].w):null;
@@ -122,7 +159,8 @@ const focused=document.activeElement&&document.activeElement.id==='bw';
 app.innerHTML=h;
 }
 document.addEventListener('click',e=>{
-const t=e.target.closest('[data-tab],[data-day],[data-act],[data-pick]');if(!t)return;
+const t=e.target.closest('[data-tab],[data-day],[data-act],[data-pick],[data-date]');if(!t)return;
+if(t.dataset.date){ui.calSel=t.dataset.date;render();return}
 if(t.dataset.pick){ui.day=t.dataset.pick;ui.tab='train';render();window.scrollTo(0,0);return}
 if(t.dataset.tab){ui.tab=t.dataset.tab;render();return}
 if(t.dataset.day){ui.day=t.dataset.day;render();return}
@@ -130,6 +168,8 @@ const act=t.dataset.act;
 const day=DAYS.find(d=>d.id===ui.day);
 if(act==='toggle'){const ex=day.ex[+t.dataset.x];const s=getSets(ex[0],ex[1])[+t.dataset.i];s.done=!s.done;render()}
 else if(act==='clearmsg'){ui.msg='';render()}
+else if(act==='calprev'){ui.calMonth=new Date(ui.calMonth.getFullYear(),ui.calMonth.getMonth()-1,1);ui.calSel='';render()}
+else if(act==='calnext'){ui.calMonth=new Date(ui.calMonth.getFullYear(),ui.calMonth.getMonth()+1,1);ui.calSel='';render()}
 else if(act==='saveworkout'){
 let n=0;const date=today();
 day.ex.forEach(ex=>{getSets(ex[0],ex[1]).forEach((s,i)=>{if(s.done){store.log.push({date:date,day:day.label,ex:ex[0],set:i+1,w:s.w,r:s.r});n++}})});
