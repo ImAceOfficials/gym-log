@@ -36,6 +36,7 @@ input,textarea{width:100%;background:#0c0518;color:#fff;border:1px solid #4c2a92
 .line{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #2d1860;font-size:14px;gap:10px}
 .wk[data-pick]{cursor:pointer}.wk.today{border-color:#c084fc;box-shadow:0 0 22px #a855f7aa}.wk p{margin:2px 0}.line0{display:flex;justify-content:space-between;align-items:center}.ok{color:#86efac}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}.dow{text-align:center;color:#b9a6dd;font-size:12px}.cell{padding:0;height:42px;border-radius:10px;font-size:14px}.cell.did{background:#16a34a;border-color:#86efac;color:#fff}.cell.miss{border-color:#f87171;color:#fca5a5}.cell.tdy{box-shadow:0 0 12px #c084fcaa;border-color:#c084fc}.cell.sel{outline:2px solid #fff}.legend{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:8px}.dot.g{background:#16a34a}.dot.r{background:#f87171}.dot.p{background:#c084fc}
+select{width:100%;background:#0c0518;color:#fff;border:1px solid #4c2a92;border-radius:10px;padding:11px;font:inherit;font-size:16px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}label.muted{display:block;margin:6px 0 4px}.datebar{margin:8px 0}
 .banner{background:#3b1f78;border-radius:12px;padding:10px 14px;margin:10px 0}
 </style>
 </head>
@@ -52,8 +53,7 @@ const DAYS=[
 {id:'legs',label:'Day 3: Legs + Delts',focus:'Legs, calves, side and rear delts',ex:[
 ['Barbell Back Squat',3,'5'],['Angled Leg Press',3,'12'],['Smith Reverse Lunge',3,'8/leg'],['Leg Curl',3,'12'],
 ['Standing Calf Raise',4,'15'],['Cable Lateral Raise (single arm)',3,'15'],['Rear Delt Fly',3,'15'],['Elbow Plank (reps = minutes)',3,'1']]},
-{id:'cardio',label:'Optional: Cardio',focus:'Zone 2, 35-45 min, Sat or Sun',ex:[
-['Incline Treadmill Walk (lb = vest, reps = minutes)',1,'35-45','10-12% incline, 3-3.5 mph. Vest: start 10 lb, max about 20 lb.']]}
+{id:'cardio',label:'Optional: Cardio',focus:'Zone 2, 35-45 min, optional Friday',ex:[]}
 ];
 const SCHEDULE=[['Mon',null],['Tue','push'],['Wed','pull'],['Thu','legs'],['Fri','cardio']];
 const DOW_PLAN={1:null,2:'push',3:'pull',4:'legs',5:'cardio'};
@@ -62,9 +62,12 @@ let store;
 try{store=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){store=null}
 if(!store||!Array.isArray(store.log)||!Array.isArray(store.body)){store={log:[],body:[]}}
 const nowD=new Date();
-const ui={calMonth:new Date(nowD.getFullYear(),nowD.getMonth(),1),calSel:'',tab:'week',day:'push',sets:{},msg:''};
+const ui={calMonth:new Date(nowD.getFullYear(),nowD.getMonth(),1),calSel:'',logDate:'',cardio:null,tab:'week',day:'push',sets:{},msg:''};
 const save=()=>localStorage.setItem(KEY,JSON.stringify(store));
 const today=()=>new Date().toLocaleDateString('en-CA');
+const ld=()=>ui.logDate||today();
+function lastCardio(){for(let i=store.log.length-1;i>=0;i--){if(store.log[i].min!==undefined)return store.log[i]}return null}
+function cardioState(){if(!ui.cardio){const l=lastCardio();ui.cardio={mach:l?l.ex:'Incline Treadmill Walk',min:l?String(l.min):'',vest:l?String(l.vest||''):'',incline:l?String(l.incline||''):'',mph:l?String(l.mph||''):''}}return ui.cardio}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function last(name){for(let i=store.log.length-1;i>=0;i--){if(store.log[i].ex===name)return store.log[i]}return null}
 function getSets(name,n){const k=ui.day+'|'+name;if(!ui.sets[k]){const l=last(name);ui.sets[k]=Array.from({length:n},()=>({w:l?l.w:'',r:l?l.r:'',done:false}))}return ui.sets[k]}
@@ -77,7 +80,17 @@ h+='<nav class="tabs"><button data-tab="week" class="'+(ui.tab==='week'?'active'
 if(ui.msg)h+='<div class="banner" data-act="clearmsg">'+esc(ui.msg)+'</div>';
 if(ui.tab==='train'){
 h+='<div class="days">'+DAYS.map(d=>'<button data-day="'+d.id+'" class="'+(d.id===ui.day?'active':'')+'">'+esc(d.label)+'</button>').join('')+'</div>';
-h+='<p class="muted">'+esc(day.focus)+' &middot; '+done+'/'+total+' sets done</p>';
+h+='<div class="datebar"><label class="muted" for="logdate">Logging for</label><input type="date" id="logdate" value="'+ld()+'" max="'+today()+'"></div>';
+if(ld()!==today())h+='<p class="note">Not today. This workout will be saved on '+esc(ld())+'.</p>';
+h+='<p class="muted">'+esc(day.focus)+(day.id==='cardio'?'':' &middot; '+done+'/'+total+' sets done')+'</p>';
+if(day.id==='cardio'){
+const c=cardioState();
+h+='<section class="card"><h2>Cardio</h2><p class="muted">Zone 2: you can still talk. Incline 10-12% at 3-3.5 mph. Vest: start 10 lb, max about 20 lb.</p>'
++'<label class="muted">Machine</label><select data-c="mach">'+['Incline Treadmill Walk','StairMaster','Other cardio'].map(o=>'<option'+(c.mach===o?' selected':'')+'>'+o+'</option>').join('')+'</select>'
++'<div class="grid2"><div><label class="muted">Minutes</label><input inputmode="decimal" placeholder="35" value="'+esc(c.min)+'" data-c="min"></div>'
++'<div><label class="muted">Vest (lb)</label><input inputmode="decimal" placeholder="10" value="'+esc(c.vest)+'" data-c="vest"></div>'
++'<div><label class="muted">Incline %</label><input inputmode="decimal" placeholder="10" value="'+esc(c.incline)+'" data-c="incline"></div>'
++'<div><label class="muted">Speed (mph)</label><input inputmode="decimal" placeholder="3.2" value="'+esc(c.mph)+'" data-c="mph"></div></div></section>'}
 day.ex.forEach((e,xi)=>{
 const rows=getSets(e[0],e[1]);const l=last(e[0]);
 h+='<section class="card"><h2>'+esc(e[0])+'</h2><p class="muted">'+e[1]+' sets x '+esc(e[2])+(l&&l.w?' &middot; last: '+esc(l.w)+' lb x '+esc(l.r):'')+'</p>';
@@ -100,7 +113,7 @@ const isToday=iso===today();
 const w=sd[1]?DAYS.find(x=>x.id===sd[1]):null;
 const doneDay=w&&store.log.some(l=>l.date===iso&&l.day===w.label);
 const label=d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
-h+='<section class="card wk'+(isToday?' today':'')+'"'+(w?' data-pick="'+w.id+'"':'')+'>'
+h+='<section class="card wk'+(isToday?' today':'')+'"'+(w?' data-pick="'+w.id+'" data-iso="'+iso+'"':'')+'>'
 +'<div class="line0"><h2>'+sd[0]+' <span class="muted">'+esc(label)+(isToday?' &middot; Today':'')+'</span></h2>'+(doneDay?'<strong class="ok">&#10003; Done</strong>':'')+'</div>'
 +(w?'<p>'+esc(w.label)+(w.id==='cardio'?' (optional)':'')+'</p><p class="muted">'+esc(w.focus)+'</p>':'<p class="muted">Rest day. Walk, stretch, eat and sleep well.</p>')
 +'</section>'});
@@ -110,20 +123,20 @@ const dates={};store.log.forEach(l=>{(dates[l.date]=dates[l.date]||[]).push(l)})
 const logDates=Object.keys(dates).sort();const firstLog=logDates.length?logDates[0]:null;
 const first=new Date(y,mo,1);const dim=new Date(y,mo+1,0).getDate();
 const monthName=m.toLocaleDateString('en-US',{month:'long',year:'numeric'});
-let trained=0;
+let trained=0;let cardioMin=0;
 h+='<section class="card"><div class="line0"><button data-act="calprev" aria-label="Previous month">&#8249;</button><h2>'+esc(monthName)+'</h2><button data-act="calnext" aria-label="Next month">&#8250;</button></div>';
 h+='<div class="cal">'+['S','M','T','W','T','F','S'].map(x=>'<div class="dow">'+x+'</div>').join('');
 for(let i=0;i<first.getDay();i++)h+='<div></div>';
 for(let d=1;d<=dim;d++){
 const dt=new Date(y,mo,d);const iso=dt.toLocaleDateString('en-CA');
-const did=!!dates[iso];if(did)trained++;
+const did=!!dates[iso];if(did){trained++;dates[iso].forEach(l=>{if(l.min!==undefined)cardioMin+=Number(l.min)||0})}
 const plan=DOW_PLAN[dt.getDay()];
 const past=iso<today();
 const missed=!did&&past&&firstLog&&iso>=firstLog&&(plan==='push'||plan==='pull'||plan==='legs');
 const cls='cell'+(did?' did':'')+(missed?' miss':'')+(iso===today()?' tdy':'')+(iso===ui.calSel?' sel':'');
 h+='<button class="'+cls+'" data-date="'+iso+'">'+d+'</button>'}
 h+='</div><p class="muted legend"><span class="dot g"></span>Trained <span class="dot r"></span>Missed <span class="dot p"></span>Today</p>';
-h+='<p class="muted">'+trained+' day'+(trained===1?'':'s')+' trained this month.</p></section>';
+h+='<p class="muted">'+trained+' day'+(trained===1?'':'s')+' trained this month.'+(cardioMin?' '+cardioMin+' min of cardio.':'')+'</p></section>';
 if(ui.calSel){
 const rows=dates[ui.calSel]||[];
 const dt=new Date(ui.calSel+'T12:00:00');
@@ -136,7 +149,8 @@ h+='<p class="muted">'+(wasMissed?'Missed. Planned: '+esc(pw.label)+'.':(pw?'Pla
 else{
 const by={};rows.forEach(l=>{(by[l.ex]=by[l.ex]||[]).push(l)});
 h+='<p class="muted">'+esc(rows[0].day)+'</p>';
-Object.keys(by).forEach(n=>{h+='<div class="line"><span>'+esc(n)+'</span><strong>'+by[n].map(l=>esc(l.w||'?')+'x'+esc(l.r||'?')).join(', ')+'</strong></div>'})}
+Object.keys(by).forEach(n=>{h+='<div class="line"><span>'+esc(n)+'</span><strong>'+by[n].map(l=>l.min!==undefined?esc(l.min)+' min'+(l.vest?', '+esc(l.vest)+' lb vest':'')+(l.incline?', '+esc(l.incline)+'%':'')+(l.mph?', '+esc(l.mph)+' mph':''):esc(l.w||'?')+'x'+esc(l.r||'?')).join(', ')+'</strong></div>'})}
+if(ui.calSel<=today())h+='<button class="primary" data-act="logfor">Log a workout for this day</button>';
 h+='</section>'}
 }else{
 const first=store.body.length?Number(store.body[0].w):null;
@@ -146,7 +160,7 @@ if(first!==null)h+='<p class="muted">Start '+first+' lb &middot; Now '+lastW+' l
 h+='<div class="row"><input id="bw" inputmode="decimal" placeholder="Today\'s weight (lb)"><button class="primary small" data-act="savebody">Add</button></div>';
 store.body.slice().reverse().slice(0,12).forEach(b=>{h+='<div class="line"><span>'+esc(b.date)+'</span><strong>'+esc(b.w)+' lb</strong></div>'});
 h+='</section>';
-const best={};store.log.forEach(l=>{const v=Number(l.w);if(!isNaN(v)&&v>(best[l.ex]||0))best[l.ex]=v});
+const best={};store.log.forEach(l=>{if(l.min!==undefined)return;const v=Number(l.w);if(!isNaN(v)&&v>(best[l.ex]||0))best[l.ex]=v});
 const names=Object.keys(best).sort();
 h+='<section class="card"><h2>Best weights</h2>';
 if(!names.length)h+='<p class="muted">Log a workout to see your best lifts.</p>';
@@ -161,7 +175,7 @@ app.innerHTML=h;
 document.addEventListener('click',e=>{
 const t=e.target.closest('[data-tab],[data-day],[data-act],[data-pick],[data-date]');if(!t)return;
 if(t.dataset.date){ui.calSel=t.dataset.date;render();return}
-if(t.dataset.pick){ui.day=t.dataset.pick;ui.tab='train';render();window.scrollTo(0,0);return}
+if(t.dataset.pick){ui.day=t.dataset.pick;ui.logDate=t.dataset.iso&&t.dataset.iso<=today()?t.dataset.iso:'';ui.tab='train';render();window.scrollTo(0,0);return}
 if(t.dataset.tab){ui.tab=t.dataset.tab;render();return}
 if(t.dataset.day){ui.day=t.dataset.day;render();return}
 const act=t.dataset.act;
@@ -170,13 +184,19 @@ if(act==='toggle'){const ex=day.ex[+t.dataset.x];const s=getSets(ex[0],ex[1])[+t
 else if(act==='clearmsg'){ui.msg='';render()}
 else if(act==='calprev'){ui.calMonth=new Date(ui.calMonth.getFullYear(),ui.calMonth.getMonth()-1,1);ui.calSel='';render()}
 else if(act==='calnext'){ui.calMonth=new Date(ui.calMonth.getFullYear(),ui.calMonth.getMonth()+1,1);ui.calSel='';render()}
+else if(act==='logfor'){const dt=new Date(ui.calSel+'T12:00:00');const pl=DOW_PLAN[dt.getDay()];ui.day=pl||'push';ui.logDate=ui.calSel;ui.tab='train';render();window.scrollTo(0,0)}
 else if(act==='saveworkout'){
-let n=0;const date=today();
+if(day.id==='cardio'){
+const c=cardioState();const m=Number(c.min);
+if(!c.min||isNaN(m)||m<=0){ui.msg='Enter your minutes first.';render();return}
+store.log.push({date:ld(),day:day.label,ex:c.mach,set:1,w:c.vest||'',r:c.min,min:c.min,vest:c.vest||'',incline:c.incline||'',mph:c.mph||''});
+save();ui.msg='Saved '+c.min+' min of cardio for '+ld()+'. Nice work!';ui.logDate='';render();return}
+let n=0;const date=ld();
 day.ex.forEach(ex=>{getSets(ex[0],ex[1]).forEach((s,i)=>{if(s.done){store.log.push({date:date,day:day.label,ex:ex[0],set:i+1,w:s.w,r:s.r});n++}})});
 if(!n){ui.msg='Check off at least one set first.';render();return}
 save();
 day.ex.forEach(ex=>{delete ui.sets[ui.day+'|'+ex[0]]});
-ui.msg='Saved '+n+' sets. Nice work!';render()}
+ui.msg='Saved '+n+' sets for '+date+'. Nice work!';ui.logDate='';render()}
 else if(act==='savebody'){
 const v=(document.getElementById('bw').value||'').trim();
 if(!v||isNaN(Number(v))){ui.msg='Enter your weight as a number.';render();return}
@@ -186,9 +206,12 @@ const csv=['date,day,exercise,set,weight,reps'].concat(store.log.map(l=>[l.date,
 (navigator.clipboard?navigator.clipboard.writeText(csv):Promise.reject(new Error('no clipboard'))).then(()=>{ui.msg='Copied. Paste it into Notes to keep a backup.';render()}).catch(()=>{ui.msg='Could not copy on this browser.';render()})}
 });
 document.addEventListener('input',e=>{
-const t=e.target;if(t.dataset.f===undefined)return;
+const t=e.target;if(t.dataset.c){cardioState()[t.dataset.c]=t.value;return}
+if(t.id==='logdate'){ui.logDate=t.value&&t.value<=today()?t.value:'';render();return}
+if(t.dataset.f===undefined)return;
 const day=DAYS.find(d=>d.id===ui.day);const ex=day.ex[+t.dataset.x];
 getSets(ex[0],ex[1])[+t.dataset.i][t.dataset.f]=t.value});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='logdate'){ui.logDate=t.value&&t.value<=today()?t.value:'';render()}});
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 render();
 </script>
