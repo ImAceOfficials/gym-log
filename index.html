@@ -38,6 +38,7 @@ input,textarea{width:100%;background:#0c0518;color:#fff;border:1px solid #4c2a92
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:12px 0}.dow{text-align:center;color:#b9a6dd;font-size:12px}.cell{padding:0;height:42px;border-radius:10px;font-size:14px}.cell.did{background:#16a34a;border-color:#86efac;color:#fff}.cell.miss{border-color:#f87171;color:#fca5a5}.cell.tdy{box-shadow:0 0 12px #c084fcaa;border-color:#c084fc}.cell.sel{outline:2px solid #fff}.legend{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:8px}.dot.g{background:#16a34a}.dot.r{background:#f87171}.dot.p{background:#c084fc}
 select{width:100%;background:#0c0518;color:#fff;border:1px solid #4c2a92;border-radius:10px;padding:11px;font:inherit;font-size:16px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}label.muted{display:block;margin:6px 0 4px}.datebar{margin:8px 0}
 .ed{border-top:1px solid #2d1860;padding:10px 0}.set2{display:grid;grid-template-columns:1fr 1fr 48px;gap:8px;margin-top:8px}.xbtn{padding:10px;border-color:#7f1d1d;color:#fca5a5}
+.howbtn{padding:6px 12px;font-size:13px}.cues{background:#0c0518;border:1px solid #3b1f78;border-radius:12px;padding:8px 14px;margin:8px 0}.cues ol{margin:6px 0;padding-left:20px;font-size:14px;line-height:1.5}.cues a{color:#c084fc;font-size:14px}
 .banner{background:#3b1f78;border-radius:12px;padding:10px 14px;margin:10px 0}
 </style>
 </head>
@@ -58,12 +59,36 @@ const DAYS=[
 ];
 const SCHEDULE=[['Mon',null],['Tue','push'],['Wed','pull'],['Thu','legs'],['Fri','cardio']];
 const DOW_PLAN={1:null,2:'push',3:'pull',4:'legs',5:'cardio'};
+const HOW={
+'Barbell Bench Press':['Lie back with your eyes under the bar and feet planted.','Pinch your shoulder blades together and keep them down.','Lower the bar to mid chest, elbows about 45 degrees from your body.','Press up until your arms are straight.'],
+'Dumbbell Incline Press':['Set the bench to about 30 degrees.','Start with the dumbbells at chest level, palms forward.','Press up and slightly in until your arms are straight.','Lower slowly until you feel a stretch in your upper chest.'],
+'Seated Dumbbell Shoulder Press':['Sit with your back against the pad.','Start with the dumbbells at shoulder height.','Press straight up until your arms are almost straight.','Lower to ear level and do not arch your lower back.'],
+'Dumbbell Lateral Raise':['Hold light dumbbells at your sides with a slight bend in your elbows.','Lift out to the sides up to shoulder height.','Lead with your elbows, not your hands.','Lower slowly. No swinging.'],
+'Machine Chest Fly':['Set the seat so the handles are at chest height.','Keep a slight bend in your elbows.','Bring your arms together like a big hug and squeeze.','Return slowly until you feel a stretch.'],
+'Seated Tricep Press':['Sit tall and keep your elbows tucked in.','Press the handles down until your arms are straight.','Keep your upper arms still.','Return slowly.'],
+'Reverse Crunch':['Lie on your back with your knees bent to 90 degrees.','Curl your hips off the floor toward your chest.','Lower slowly. Do not swing your legs.'],
+'Barbell Deadlift':['Stand with the bar over your mid foot, feet hip width apart.','Hinge your hips back and grab the bar just outside your legs.','Chest up, back flat, core braced.','Push the floor away and keep the bar close to your legs.','Stand tall at the top, then lower by hinging your hips back.'],
+'Lat Pulldown':['Use a wide overhand grip and lock your thighs under the pad.','Lean back slightly and pull the bar to your upper chest.','Drive your elbows down and squeeze your lats.','Let the bar rise slowly to a full stretch.'],
+'Barbell Bent Over Row':['Hinge until your torso is about 45 degrees with a flat back.','Pull the bar to your lower ribs.','Squeeze your shoulder blades together.','Lower slowly without standing up.'],
+'Cable Rope Face Pull':['Set the rope at face height.','Pull toward your face with your elbows high and wide.','Pull the rope apart at the end and squeeze your rear delts.','Return slowly.'],
+'Shrugs':['Hold the weight at your sides and stand tall.','Lift your shoulders straight up toward your ears.','Pause at the top, then lower slowly.','Do not roll your shoulders.'],
+'Cable Bicep Curl':['Pin your elbows to your sides.','Curl the handle up to your shoulders and squeeze.','Lower slowly to a full stretch.'],
+'Hanging Leg Raise':['Hang from the bar with your shoulders pulled down.','Raise your legs to hip height or higher. Bent knees are fine.','Lower slowly with no swinging.'],
+'Barbell Back Squat':['Set the bar on your upper back, feet shoulder width, toes slightly out.','Brace your core, sit down and back, and keep your knees over your toes.','Go down until your thighs are at least parallel.','Drive up through your whole foot.'],
+'Angled Leg Press':['Place your feet shoulder width on the middle of the platform.','Lower until your knees are about 90 degrees and your lower back stays on the seat.','Press up without locking your knees.'],
+'Smith Reverse Lunge':['Set the bar on your upper back and stand tall.','Step back and lower your back knee toward the floor.','Drive through your front heel to come back up.','Keep your torso upright. Reps are per leg.'],
+'Leg Curl':['Set the pad just above your heels.','Curl your heels toward your glutes and squeeze.','Lower slowly and keep your hips down.'],
+'Standing Calf Raise':['Put the balls of your feet on the edge of the platform.','Lower into a full stretch.','Rise as high as you can and pause at the top.','Lower slowly.'],
+'Cable Lateral Raise (single arm)':['Stand side-on to the cable with the handle in your far hand.','Raise your arm out to shoulder height.','Lower slowly with no swinging.'],
+'Rear Delt Fly':['Hinge forward or rest your chest on the pad.','Keep a slight bend in your elbows.','Raise your arms out to the sides to shoulder height.','Squeeze your rear delts and use a light weight.'],
+'Elbow Plank (reps = minutes)':['Put your elbows under your shoulders.','Keep a straight line from head to heels with your glutes tight.','Do not let your hips sag.','Log the minutes in the reps box.']
+};
 const KEY='superman-gym-log-v1';
 let store;
 try{store=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){store=null}
 if(!store||!Array.isArray(store.log)||!Array.isArray(store.body)){store={log:[],body:[]}}
 const nowD=new Date();
-const ui={calMonth:new Date(nowD.getFullYear(),nowD.getMonth(),1),calSel:'',logDate:'',cardio:null,edit:false,draft:null,tab:'week',day:'push',sets:{},msg:''};
+const ui={calMonth:new Date(nowD.getFullYear(),nowD.getMonth(),1),calSel:'',logDate:'',cardio:null,how:{},edit:false,draft:null,tab:'week',day:'push',sets:{},msg:''};
 const save=()=>localStorage.setItem(KEY,JSON.stringify(store));
 const today=()=>new Date().toLocaleDateString('en-CA');
 const ld=()=>ui.logDate||today();
@@ -94,8 +119,9 @@ h+='<section class="card"><h2>Cardio</h2><p class="muted">Zone 2: you can still 
 +'<div><label class="muted">Speed (mph)</label><input inputmode="decimal" placeholder="3.2" value="'+esc(c.mph)+'" data-c="mph"></div></div></section>'}
 day.ex.forEach((e,xi)=>{
 const rows=getSets(e[0],e[1]);const l=last(e[0]);
-h+='<section class="card"><h2>'+esc(e[0])+'</h2><p class="muted">'+e[1]+' sets x '+esc(e[2])+(l&&l.w?' &middot; last: '+esc(l.w)+' lb x '+esc(l.r):'')+'</p>';
+h+='<section class="card"><div class="line0"><h2>'+esc(e[0])+'</h2><button class="howbtn" data-act="how" data-x="'+xi+'">'+(ui.how[e[0]]?'Hide':'How to')+'</button></div><p class="muted">'+e[1]+' sets x '+esc(e[2])+(l&&l.w?' &middot; last: '+esc(l.w)+' lb x '+esc(l.r):'')+'</p>';
 if(e[3])h+='<p class="note">'+esc(e[3])+'</p>';
+if(ui.how[e[0]]&&HOW[e[0]]){h+='<div class="cues"><ol>'+HOW[e[0]].map(c=>'<li>'+esc(c)+'</li>').join('')+'</ol><a href="https://www.youtube.com/results?search_query='+encodeURIComponent(e[0].replace(/\s*\(.*\)/,'')+' form')+'" target="_blank" rel="noopener">Watch a video</a></div>'}
 rows.forEach((s,i)=>{
 h+='<div class="set'+(s.done?' done':'')+'"><span class="num">'+(i+1)+'</span>'
 +'<input inputmode="decimal" placeholder="lb" value="'+esc(s.w)+'" data-x="'+xi+'" data-i="'+i+'" data-f="w">'
@@ -205,6 +231,7 @@ if(act==='toggle'){const ex=day.ex[+t.dataset.x];const s=getSets(ex[0],ex[1])[+t
 else if(act==='clearmsg'){ui.msg='';render()}
 else if(act==='calprev'){ui.edit=false;ui.draft=null;ui.calMonth=new Date(ui.calMonth.getFullYear(),ui.calMonth.getMonth()-1,1);ui.calSel='';render()}
 else if(act==='calnext'){ui.edit=false;ui.draft=null;ui.calMonth=new Date(ui.calMonth.getFullYear(),ui.calMonth.getMonth()+1,1);ui.calSel='';render()}
+else if(act==='how'){const ex=day.ex[+t.dataset.x];ui.how[ex[0]]=!ui.how[ex[0]];render()}
 else if(act==='editday'){ui.edit=true;ui.draft=store.log.map((l,i)=>({i:i,l:Object.assign({},l),del:false})).filter(d=>d.l.date===ui.calSel);render()}
 else if(act==='canceledit'){ui.edit=false;ui.draft=null;render()}
 else if(act==='delrow'){const d=ui.draft&&ui.draft.find(x=>String(x.i)===t.dataset.idx);if(d){d.del=true}render()}
